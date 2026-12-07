@@ -1,0 +1,24 @@
+{
+  "name": "@atlas/masa-adapter",
+  "version": "0.1.0",
+  "description": "Provider-neutral, offline-first interfaces for oracle data providers.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && npm run build && tsc --project tsconfig.example.json",
+    "test": "npm run build && node --test test/*.test.js",
+    "example": "npm run build && node --experimental-strip-types examples/offline.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

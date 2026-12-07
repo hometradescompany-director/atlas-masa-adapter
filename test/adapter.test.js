@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AdapterError,
+  canonicalJson,
   hashJson,
   OfflineMockTransport,
   ProviderClient,
+  serializedJsonByteLength,
   verifyExecutionReceipt,
   verifyReceipt
 } from "../dist/index.js";
@@ -74,6 +76,30 @@ test("missing or ambiguous authority fails closed", () => {
     () => new ProviderClient(transport, authority({ capabilities: [] })),
     (error) => error instanceof AdapterError && error.code === "authority_denied"
   );
+});
+
+test("authority and transport declarations are immutable snapshots", async () => {
+  let calls = 0;
+  const transport = liveTransport(async () => {
+    calls += 1;
+    return fixture;
+  });
+  const policy = authority();
+  const client = new ProviderClient(transport, policy);
+  policy.allowLive = true;
+  policy.allowedDestinations = ["https://node.example"];
+  transport.kind = "mock";
+  transport.capabilities = [];
+  transport.execute = async () => {
+    calls += 100;
+    return fixture;
+  };
+
+  await assert.rejects(
+    client.execute(request()),
+    (error) => error instanceof AdapterError && error.code === "live_disabled"
+  );
+  assert.equal(calls, 0);
 });
 
 test("unsupported capabilities are rejected before transport execution", async () => {
@@ -255,9 +281,21 @@ test("transport errors are structured and do not expose raw details", async () =
 
 test("tampering with a receipt is detected", async () => {
   const client = new ProviderClient(new OfflineMockTransport({ [capability]: fixture }), authority());
-  const { receipt } = await client.execute(request());
+  const input = request();
+  const { receipt, result } = await client.execute(input);
   const tampered = { ...receipt, attribution: [] };
   assert.equal(await verifyReceipt(tampered), false);
+
+  for (const changes of [
+    { provenance: { ...receipt.provenance, purpose: "forged provenance" } },
+    { attribution: [] }
+  ]) {
+    const unsigned = { ...receipt, ...changes };
+    const { receiptHash: _oldHash, ...payload } = unsigned;
+    const forged = { ...payload, receiptHash: await hashJson(payload) };
+    assert.equal(await verifyReceipt(forged), true);
+    assert.equal(await verifyExecutionReceipt(forged, input, result), false);
+  }
 });
 
 test("the request is snapshotted before asynchronous transport execution", async () => {
@@ -291,4 +329,23 @@ test("the request is snapshotted before asynchronous transport execution", async
 test("canonical hashing includes special object keys", async () => {
   const withProtoKey = JSON.parse('{"__proto__":"retained"}');
   assert.notEqual(await hashJson(withProtoKey), await hashJson({}));
+});
+
+test("bounded JSON sizing matches canonical encoding and stops at its limit", () => {
+  const values = [
+    null,
+    true,
+    false,
+    12.5,
+    "quotes: \" slash: \\ unicode: 🌍",
+    ["array", null, 2],
+    JSON.parse('{"__proto__":"retained","key":"value"}')
+  ];
+  for (const value of values) {
+    assert.equal(
+      serializedJsonByteLength(value, 10_000),
+      new TextEncoder().encode(canonicalJson(value)).byteLength
+    );
+  }
+  assert.equal(serializedJsonByteLength({ payload: "x".repeat(1_000_000) }, 8), 9);
 });

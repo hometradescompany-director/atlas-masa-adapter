@@ -2,7 +2,7 @@
 
 ## Scope and limitations
 
-This project provides provider-neutral interfaces and an offline mock. It has no built-in live transport, credential handling, staking, signing, or spending support. A caller-supplied `LiveTransport` can transmit data; the caller is responsible for implementing its protocol correctly, obtaining authorization, respecting destination restrictions and abort signals, and protecting any credentials it independently uses.
+This project provides provider-neutral interfaces and an offline mock. It has no built-in live transport, credential handling, staking, signing, or spending support. A caller-supplied `LiveTransport` can transmit data; the caller is responsible for implementing its protocol correctly, obtaining authorization, respecting destination restrictions and abort signals, enforcing `maxResponseBytes` before buffering a response, and protecting any credentials it independently uses.
 
 Client-side timeouts stop waiting and abort the transport signal, but cannot undo work already accepted by a remote service. Execution receipts are locally generated SHA-256 integrity records; they do not authenticate a provider or prove that remote work occurred.
 

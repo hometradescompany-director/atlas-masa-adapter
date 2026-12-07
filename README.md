@@ -8,7 +8,7 @@ Provider-neutral, read-only contracts for integrating oracle/data providers. Thi
 
 - Every client requires an explicit authority: declared capabilities, request count, timeout, and maximum serialized request and response sizes.
 - Capabilities are read-only. There are no staking, spending, wallet, signing, or credential-management operations.
-- Live transport is disabled unless `allowLive: true`, an exact destination allow-list, and per-request transmission consent are provided. The library itself does not transmit data. A custom `LiveTransport` implementation is responsible for respecting the supplied abort signal and consent.
+- Live transport is disabled unless `allowLive: true`, an exact destination allow-list, and per-request transmission consent are provided. The library itself does not transmit data. A custom `LiveTransport` implementation is responsible for respecting the supplied abort signal, consent, and `maxResponseBytes` before materializing a response.
 - Cancellation and timeouts bound the client wait and abort the supplied transport signal. They cannot guarantee that a remote operation already accepted by a custom transport has stopped.
 - Errors use stable codes and omit raw transport messages, which could contain credentials.
 - Receipts preserve request provenance and provider attribution. SHA-256 hashes let callers verify content integrity; they are not signatures or proof of a provider's identity or of remote execution.

@@ -10,7 +10,12 @@ import type {
   ProviderTransport
 } from "./contracts.js";
 import { AdapterError } from "./errors.js";
-import { canonicalJson, hashJson, immutableClone } from "./receipt.js";
+import {
+  canonicalJson,
+  hashJson,
+  immutableClone,
+  serializedJsonByteLength
+} from "./receipt.js";
 
 const MAX_TIMEOUT_MS = 60_000;
 const MAX_REQUEST_BYTES = 1_048_576;
@@ -55,6 +60,7 @@ export class ProviderClient {
       (transport.kind !== "mock" && transport.kind !== "live") ||
       typeof transport.providerId !== "string" ||
       transport.providerId.trim() === "" ||
+      typeof transport.execute !== "function" ||
       !Array.isArray(transport.capabilities) ||
       transport.capabilities.some(
         (item) =>
@@ -66,8 +72,18 @@ export class ProviderClient {
     ) {
       throw new AdapterError("authority_denied");
     }
-    this.#transport = transport;
-    this.#authority = authority;
+    try {
+      const execute = transport.execute.bind(transport);
+      this.#transport = Object.freeze({
+        kind: transport.kind,
+        providerId: transport.providerId,
+        capabilities: immutableClone(transport.capabilities),
+        execute
+      });
+      this.#authority = immutableClone(authority);
+    } catch {
+      throw new AdapterError("authority_denied");
+    }
   }
 
   async execute(
@@ -119,7 +135,10 @@ export class ProviderClient {
 
     try {
       const execution = this.#transport
-        .execute(safeRequest, { signal: controller.signal })
+        .execute(safeRequest, {
+          signal: controller.signal,
+          maxResponseBytes: this.#authority.maxResponseBytes
+        })
         .then((result) => this.#createExecution(safeRequest, result));
       return await Promise.race([
         execution,
@@ -168,7 +187,7 @@ export class ProviderClient {
 
     let requestBytes: number;
     try {
-      requestBytes = new TextEncoder().encode(canonicalJson(request)).byteLength;
+      requestBytes = serializedJsonByteLength(request, this.#authority.maxRequestBytes);
     } catch {
       throw new AdapterError("invalid_request", { requestId: request.id });
     }
@@ -232,7 +251,7 @@ export class ProviderClient {
     }
     let responseBytes: number;
     try {
-      responseBytes = new TextEncoder().encode(canonicalJson(result)).byteLength;
+      responseBytes = serializedJsonByteLength(result, this.#authority.maxResponseBytes);
     } catch {
       throw new AdapterError("transport_error", { requestId: request.id });
     }

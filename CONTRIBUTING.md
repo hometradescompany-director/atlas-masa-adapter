@@ -15,4 +15,4 @@ Contributions should preserve the provider-neutral boundary and remain safe to r
 - Add capabilities explicitly and keep them read-only unless a separately reviewed change authorizes otherwise.
 - Fail closed when capability, destination, consent, or authority is missing or ambiguous.
 - Never log credentials, request payloads, or untrusted upstream error text.
-- Keep any future network transport opt-in, cancellable, time-bounded, destination-restricted, and independently tested. A mock test is not evidence of live interoperability.
+- Keep any future network transport opt-in, cancellable, time-bounded, destination-restricted, and independently tested. Honor the `maxResponseBytes` transport limit before buffering a response. A mock test is not evidence of live interoperability.

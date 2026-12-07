@@ -60,6 +60,7 @@ export interface ProviderResult {
 
 export interface TransportContext {
   readonly signal: AbortSignal;
+  readonly maxResponseBytes: number;
 }
 
 interface ProviderTransportBase {

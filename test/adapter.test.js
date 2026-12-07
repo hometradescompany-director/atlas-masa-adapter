@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AdapterError,
+  hashJson,
   OfflineMockTransport,
   ProviderClient,
   verifyExecutionReceipt,
@@ -10,7 +11,11 @@ import {
 
 const capability = "social.search.read";
 const attribution = [{ provider: "fixture-provider", source: "fixture://search", license: "CC0-1.0" }];
-const fixture = { data: { items: ["offline result"] }, attribution };
+const fixture = {
+  data: { items: ["offline result"] },
+  attribution,
+  providerRequestId: "fixture-request-7"
+};
 
 function request(overrides = {}) {
   return {
@@ -33,6 +38,7 @@ function authority(overrides = {}) {
     maxRequests: 2,
     maxTimeoutMs: 100,
     maxRequestBytes: 1024,
+    maxResponseBytes: 1024,
     ...overrides
   };
 }
@@ -55,6 +61,7 @@ test("offline execution preserves provenance and attribution in a verifiable rec
   assert.deepEqual(result.attribution, attribution);
   assert.deepEqual(receipt.provenance, input.provenance);
   assert.deepEqual(receipt.attribution, attribution);
+  assert.equal(receipt.providerRequestId, fixture.providerRequestId);
   assert.equal(await verifyReceipt(receipt), true);
   assert.equal(await verifyExecutionReceipt(receipt, input, result), true);
   assert.equal(await verifyExecutionReceipt(receipt, input, { ...result, data: null }), false);
@@ -174,6 +181,20 @@ test("timeout and caller cancellation abort the transport with structured errors
     pending,
     (error) => error instanceof AdapterError && error.code === "cancelled"
   );
+
+  let called = false;
+  const invalidSignalClient = new ProviderClient(
+    liveTransport(async () => {
+      called = true;
+      return fixture;
+    }),
+    authority({ allowLive: true, allowedDestinations: ["https://node.example"] })
+  );
+  await assert.rejects(
+    invalidSignalClient.execute(request({ transmissionConsent: consent }), { signal: {} }),
+    (error) => error instanceof AdapterError && error.code === "invalid_request"
+  );
+  assert.equal(called, false);
 });
 
 test("request count and payload size are bounded", async () => {
@@ -194,6 +215,15 @@ test("request count and payload size are bounded", async () => {
   await assert.rejects(
     smallLimitClient.execute(request()),
     (error) => error instanceof AdapterError && error.code === "authority_denied"
+  );
+
+  const smallResponseClient = new ProviderClient(
+    new OfflineMockTransport({ [capability]: fixture }),
+    authority({ maxResponseBytes: 8 })
+  );
+  await assert.rejects(
+    smallResponseClient.execute(request()),
+    (error) => error instanceof AdapterError && error.code === "transport_error"
   );
 });
 
@@ -228,4 +258,37 @@ test("tampering with a receipt is detected", async () => {
   const { receipt } = await client.execute(request());
   const tampered = { ...receipt, attribution: [] };
   assert.equal(await verifyReceipt(tampered), false);
+});
+
+test("the request is snapshotted before asynchronous transport execution", async () => {
+  let received;
+  const transport = liveTransport(async (transportRequest) => {
+    received = transportRequest;
+    return fixture;
+  });
+  const consent = {
+    granted: true,
+    approvedBy: "operator",
+    approvedAt: "2026-01-02T03:04:05.000Z",
+    purpose: "offline test",
+    destination: "https://node.example"
+  };
+  const client = new ProviderClient(
+    transport,
+    authority({ allowLive: true, allowedDestinations: ["https://node.example"] })
+  );
+  const original = request({ transmissionConsent: consent });
+  const expected = structuredClone(original);
+  const pending = client.execute(original);
+  original.input.query = "mutated after submit";
+  const { receipt, result } = await pending;
+
+  assert.equal(received.input.query, "offline");
+  assert.equal(Object.isFrozen(received.input), true);
+  assert.equal(await verifyExecutionReceipt(receipt, expected, result), true);
+});
+
+test("canonical hashing includes special object keys", async () => {
+  const withProtoKey = JSON.parse('{"__proto__":"retained"}');
+  assert.notEqual(await hashJson(withProtoKey), await hashJson({}));
 });

@@ -38,6 +38,9 @@ export class ProviderClient {
       !Number.isInteger(authority.maxRequestBytes) ||
       authority.maxRequestBytes < 1 ||
       authority.maxRequestBytes > MAX_REQUEST_BYTES ||
+      !Number.isInteger(authority.maxResponseBytes) ||
+      authority.maxResponseBytes < 1 ||
+      authority.maxResponseBytes > MAX_REQUEST_BYTES ||
       (authority.allowLive !== undefined && typeof authority.allowLive !== "boolean") ||
       (authority.allowedDestinations !== undefined &&
         (!Array.isArray(authority.allowedDestinations) ||
@@ -71,6 +74,17 @@ export class ProviderClient {
     request: ProviderRequest,
     options: { readonly signal?: AbortSignal; readonly timeoutMs?: number } = {}
   ): Promise<Execution> {
+    if (
+      options === null ||
+      typeof options !== "object" ||
+      (options.signal !== undefined &&
+        (options.signal === null ||
+          typeof options.signal.aborted !== "boolean" ||
+          typeof options.signal.addEventListener !== "function" ||
+          typeof options.signal.removeEventListener !== "function"))
+    ) {
+      throw new AdapterError("invalid_request");
+    }
     this.#validateRequest(request, options.timeoutMs);
     if (options.signal?.aborted) {
       throw new AdapterError("cancelled", { requestId: request.id });
@@ -104,12 +118,14 @@ export class ProviderClient {
     });
 
     try {
-      const result = await Promise.race([
-        this.#transport.execute(safeRequest, { signal: controller.signal }),
+      const execution = this.#transport
+        .execute(safeRequest, { signal: controller.signal })
+        .then((result) => this.#createExecution(safeRequest, result));
+      return await Promise.race([
+        execution,
         timeout,
         cancellation
       ]);
-      return await this.#createExecution(safeRequest, result);
     } catch (error) {
       if (error instanceof AdapterError) {
         throw error;
@@ -200,6 +216,7 @@ export class ProviderClient {
     if (
       result === null ||
       typeof result !== "object" ||
+      (result.providerRequestId !== undefined && typeof result.providerRequestId !== "string") ||
       !Array.isArray(result.attribution) ||
       result.attribution.some(
         (item) =>
@@ -213,6 +230,15 @@ export class ProviderClient {
     ) {
       throw new AdapterError("transport_error", { requestId: request.id });
     }
+    let responseBytes: number;
+    try {
+      responseBytes = new TextEncoder().encode(canonicalJson(result)).byteLength;
+    } catch {
+      throw new AdapterError("transport_error", { requestId: request.id });
+    }
+    if (responseBytes > this.#authority.maxResponseBytes) {
+      throw new AdapterError("transport_error", { requestId: request.id });
+    }
     const safeResult = immutableClone(result);
     const requestHash = await hashJson(request);
     const resultHash = await hashJson(safeResult);
@@ -224,6 +250,7 @@ export class ProviderClient {
       transport: this.#transport.kind,
       requestHash,
       resultHash,
+      ...(safeResult.providerRequestId === undefined ? {} : { providerRequestId: safeResult.providerRequestId }),
       provenance: request.provenance,
       attribution: safeResult.attribution,
       executedAt: new Date().toISOString()

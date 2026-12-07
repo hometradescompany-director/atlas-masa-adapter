@@ -1,0 +1,7 @@
+Atlas Masa Adapter includes no copied source from Masa Oracle. The following repositories were reviewed as references for API contract and licensing:
+
+- https://github.com/FleurHuman/masa-oracle/tree/e90264ae26d9388604223d690cf86418d5f9650f
+- https://github.com/hometradescompany-director/masa-oracle/tree/e90264ae26d9388604223d690cf86418d5f9650f
+- https://github.com/masa-finance/masa-oracle/tree/e90264ae26d9388604223d690cf86418d5f9650f
+
+The reviewed upstream snapshot identifies its license as MIT, Copyright © 2024 Masa Finance. The upstream license applies to upstream materials only; this project is independently implemented and distributed under Apache-2.0.

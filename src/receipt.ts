@@ -30,7 +30,7 @@ function sortJson(value: unknown): JsonValue {
     return value.map(sortJson);
   }
   if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    const sorted: Record<string, JsonValue> = {};
+    const sorted = Object.create(null) as Record<string, JsonValue>;
     for (const key of Object.keys(value).sort()) {
       const item = (value as Record<string, unknown>)[key];
       if (item === undefined) {

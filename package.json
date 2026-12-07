@@ -14,9 +14,9 @@
   },
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run build && tsc --project tsconfig.example.json",
     "test": "npm run build && node --test test/*.test.js",
-    "example": "bun examples/offline.ts"
+    "example": "npm run build && node --experimental-strip-types examples/offline.ts"
   },
   "devDependencies": {
     "typescript": "5.9.3"

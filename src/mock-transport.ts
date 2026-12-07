@@ -13,6 +13,7 @@ import { AdapterError } from "./errors.js";
 export interface MockFixture {
   readonly data: JsonValue;
   readonly attribution: readonly Attribution[];
+  readonly providerRequestId?: string;
 }
 
 export class OfflineMockTransport implements MockTransport {
@@ -42,7 +43,8 @@ export class OfflineMockTransport implements MockTransport {
     }
     return structuredClone({
       data: fixture.data,
-      attribution: fixture.attribution
+      attribution: fixture.attribution,
+      ...(fixture.providerRequestId === undefined ? {} : { providerRequestId: fixture.providerRequestId })
     });
   }
 }

@@ -83,6 +83,7 @@ export interface Authority {
   readonly maxRequests: number;
   readonly maxTimeoutMs: number;
   readonly maxRequestBytes: number;
+  readonly maxResponseBytes: number;
   readonly allowLive?: boolean;
   readonly allowedDestinations?: readonly string[];
 }
@@ -95,6 +96,7 @@ export interface ExecutionReceipt {
   readonly transport: "mock" | "live";
   readonly requestHash: string;
   readonly resultHash: string;
+  readonly providerRequestId?: string;
   readonly provenance: RequestProvenance;
   readonly attribution: readonly Attribution[];
   readonly executedAt: string;

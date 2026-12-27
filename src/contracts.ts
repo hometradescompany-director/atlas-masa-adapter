@@ -8,13 +8,13 @@ export type Capability =
   | "social.search.read"
   | "web.fetch.read";
 
-export const CAPABILITIES: readonly Capability[] = [
+export const CAPABILITIES: readonly Capability[] = Object.freeze([
   "health.read",
   "social.followers.read",
   "social.profile.read",
   "social.search.read",
   "web.fetch.read"
-];
+] as const);
 
 export interface CapabilityDeclaration {
   readonly id: Capability;

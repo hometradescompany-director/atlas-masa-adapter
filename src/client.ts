@@ -101,18 +101,24 @@ export class ProviderClient {
     ) {
       throw new AdapterError("invalid_request");
     }
-    this.#validateRequest(request, options.timeoutMs);
+    const timeoutMs = options.timeoutMs ?? this.#authority.maxTimeoutMs;
+    this.#validateRequest(request, timeoutMs);
+    let safeRequest: ProviderRequest;
+    try {
+      safeRequest = immutableClone(request);
+    } catch {
+      throw new AdapterError("invalid_request");
+    }
+    this.#validateRequest(safeRequest, timeoutMs);
     if (options.signal?.aborted) {
-      throw new AdapterError("cancelled", { requestId: request.id });
+      throw new AdapterError("cancelled", { requestId: safeRequest.id });
     }
     if (this.#requests >= this.#authority.maxRequests) {
-      throw new AdapterError("request_limit_exceeded", { requestId: request.id });
+      throw new AdapterError("request_limit_exceeded", { requestId: safeRequest.id });
     }
     this.#requests += 1;
-    const safeRequest = immutableClone(request);
 
     const controller = new AbortController();
-    const timeoutMs = options.timeoutMs ?? this.#authority.maxTimeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let removeAbortListener: (() => void) | undefined;
     const timeout = new Promise<never>((_, reject) => {

@@ -75,7 +75,15 @@ export function serializedJsonByteLength(value: unknown, limit: number): number 
             return false;
           }
         }
-        return add(1);
+        if (!add(1)) return false;
+        for (const key in item) {
+          if (!Object.hasOwn(item, key)) continue;
+          const index = Number(key);
+          if (!Number.isInteger(index) || index < 0 || index >= item.length || String(index) !== key) {
+            throw new TypeError("array properties are not valid JSON");
+          }
+        }
+        return true;
       }
       if (Object.getPrototypeOf(item) !== Object.prototype) {
         throw new TypeError("value is not JSON serializable");

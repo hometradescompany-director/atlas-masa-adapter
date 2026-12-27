@@ -178,6 +178,7 @@ export async function verifyExecutionReceipt(
       receipt.capability === request.capability &&
       receipt.requestHash === (await hashJson(request)) &&
       receipt.resultHash === (await hashJson(result)) &&
+      receipt.providerRequestId === result.providerRequestId &&
       (await hashJson(receipt.provenance)) === (await hashJson(request.provenance)) &&
       (await hashJson(receipt.attribution)) === (await hashJson(result.attribution))
     );

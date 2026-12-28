@@ -135,8 +135,9 @@ export class ProviderClient {
         reject(new AdapterError("cancelled", { requestId: request.id }));
         controller.abort();
       };
-      options.signal.addEventListener("abort", abort, { once: true });
-      removeAbortListener = () => options.signal?.removeEventListener("abort", abort);
+      const signal = options.signal;
+      signal.addEventListener("abort", abort, { once: true });
+      removeAbortListener = () => signal.removeEventListener("abort", abort);
     });
 
     try {

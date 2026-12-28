@@ -265,7 +265,16 @@ export class ProviderClient {
     if (responseBytes > this.#authority.maxResponseBytes) {
       throw new AdapterError("transport_error", { requestId: request.id });
     }
-    const safeResult = immutableClone(result);
+    let safeResult: ProviderResult;
+    try {
+      safeResult = immutableClone(result);
+      responseBytes = serializedJsonByteLength(safeResult, this.#authority.maxResponseBytes);
+    } catch {
+      throw new AdapterError("transport_error", { requestId: request.id });
+    }
+    if (responseBytes > this.#authority.maxResponseBytes) {
+      throw new AdapterError("transport_error", { requestId: request.id });
+    }
     const requestHash = await hashJson(request);
     const resultHash = await hashJson(safeResult);
     const receiptPayload = {

@@ -147,7 +147,12 @@ export class ProviderClient {
           signal: controller.signal,
           maxResponseBytes: this.#authority.maxResponseBytes
         })
-        .then((result) => this.#createExecution(safeRequest, result));
+        .then((result) => {
+          if (controller.signal.aborted) {
+            throw new AdapterError("cancelled", { requestId: safeRequest.id });
+          }
+          return this.#createExecution(safeRequest, result);
+        });
       return await Promise.race([
         execution,
         timeout,

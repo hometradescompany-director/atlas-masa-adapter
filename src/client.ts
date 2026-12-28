@@ -241,6 +241,7 @@ export class ProviderClient {
     if (
       result === null ||
       typeof result !== "object" ||
+      result.data === undefined ||
       (result.providerRequestId !== undefined && typeof result.providerRequestId !== "string") ||
       !Array.isArray(result.attribution) ||
       result.attribution.some(

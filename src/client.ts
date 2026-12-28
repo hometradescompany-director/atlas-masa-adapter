@@ -27,6 +27,17 @@ export class ProviderClient {
   #requests = 0;
 
   constructor(transport: ProviderTransport, authority: Authority) {
+    try {
+      authority = immutableClone(authority);
+      transport = {
+        kind: transport.kind,
+        providerId: transport.providerId,
+        capabilities: immutableClone(transport.capabilities),
+        execute: transport.execute.bind(transport)
+      };
+    } catch {
+      throw new AdapterError("authority_denied");
+    }
     if (
       authority === undefined ||
       authority === null ||

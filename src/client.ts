@@ -188,6 +188,7 @@ export class ProviderClient {
       typeof request !== "object" ||
       typeof request.id !== "string" ||
       request.id.trim() === "" ||
+      request.input === undefined ||
       typeof request.provenance?.initiator !== "string" ||
       request.provenance.initiator.trim() === "" ||
       typeof request.provenance?.purpose !== "string" ||

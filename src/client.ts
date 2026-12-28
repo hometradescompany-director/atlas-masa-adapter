@@ -110,6 +110,7 @@ export class ProviderClient {
       throw new AdapterError("invalid_request");
     }
     this.#validateRequest(safeRequest, timeoutMs);
+    request = safeRequest;
     if (options.signal?.aborted) {
       throw new AdapterError("cancelled", { requestId: safeRequest.id });
     }
